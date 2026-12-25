@@ -6,7 +6,7 @@
 # Every SKILL.md is re-sent on every turn of a local model, and every skill's
 # description is loaded into every session. So each is capped: at most 90
 # lines and 5,000 bytes (about 1,250 tokens), a description on one line of at
-# most 200 characters. Rationale belongs in the README, not in the prompt.
+# most 200 characters. Rationale belongs in docs/, not in the prompt.
 #
 # Exits 0 when every skill fits, 1 otherwise, naming each.
 

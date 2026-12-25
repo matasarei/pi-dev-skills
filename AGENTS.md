@@ -17,7 +17,7 @@ Development skills for Pi Coding Agent, engineered for local ~30B models. These 
 
 Commands run on the host system (no container). Ensure you have `gh`, `node` (the guard and expander suites load the extensions), `shellcheck`, Pi 1.5.0, and a model server at 64k or 128k; Docker is not needed here.
 
-`pi/commands.js` passes the active model's `contextWindow` to `profile.sh` as `DEV_SKILLS_CONTEXT`, and `step-budget.sh` sizes each step against it: 1,572 lines at 128k, 786 at 64k, 393 at 32k. A 32k window does not carry implement → review → fix → pr in one context — see **What each window buys** in the README.
+`pi/commands.js` passes the active model's `contextWindow` to `profile.sh` as `DEV_SKILLS_CONTEXT`, and `step-budget.sh` sizes each step against it: 1,572 lines at 128k, 786 at 64k, 393 at 32k. A 32k window does not carry implement → review → fix → pr in one context — see **What each window buys** in `docs/step-cycle.md`.
 
 ## Skill Development & Testing Workflow
 
@@ -50,7 +50,7 @@ When developing, updating, or debugging skills in this repository:
 
 ## Adding support for a stack
 
-`lib/profile.sh` decides every command the skills run. CI wins, then the manifest table, then the language branch, then `null` — and `null` is a real answer, never replaced by a guess. A new stack needs a branch in the manifest block, a `manifest_case` fixture in `evals/lib/profile.sh`, and its extensions in `lib/lint.sh` if the linter is per-file. See **Supported Stacks** in the README.
+`lib/profile.sh` decides every command the skills run. CI wins, then the manifest table, then the language branch, then `null` — and `null` is a real answer, never replaced by a guess. A new stack needs a branch in the manifest block, a `manifest_case` fixture in `evals/lib/profile.sh`, and its extensions in `lib/lint.sh` if the linter is per-file. See **Supported Stacks** in `docs/stacks.md`.
 
 ## This project specifically
 
