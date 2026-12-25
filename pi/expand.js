@@ -6,9 +6,9 @@
 //
 // Pi skills follow the Agent Skills spec, which only appends arguments, so
 // pi/commands.js runs those lines here instead: each injection line is replaced
-// by what its command printed, $ARGUMENTS by the raw argument text, and the
-// frontmatter is dropped. evals/skills/injected.sh runs this file, so the code
-// that is tested is the code that runs.
+// by what its command printed, $ARGUMENTS by what was typed, quoted as data
+// (withArguments), and the frontmatter is dropped. evals/skills/injected.sh
+// runs this file, so the code that is tested is the code that runs.
 //
 // Run it by hand to see what the model would get:
 //
@@ -18,9 +18,10 @@
 
 import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { LIB, withLibPath } from "./lib-path.js"
+import { LIB, shellWord, withLibPath } from "./lib-path.js"
 
 const INJECTION = /^!`(.*)`$/
 // The same test injected.sh made: a command that starts with gh, or runs gh as a word.
@@ -39,6 +40,22 @@ export function description(text) {
   if (!m) return ""
   const line = m[1].split(/\r?\n/).find((l) => l.startsWith("description:"))
   return line ? line.slice("description:".length).trim() : ""
+}
+
+// The typed text as words, split the way a shell would for a path and its flags:
+// "my plan.md" and my\ plan.md are one word, ~/ is the home directory. Nothing
+// else is special, so an apostrophe or a $(…) in a sentence is only text.
+function words(text, home) {
+  return [...text.matchAll(/"([^"]*)"(?=\s|$)|'([^']*)'(?=\s|$)|((?:\\[^]|\S)+)/g)].map(([, double, single, bare]) =>
+    double ?? single ?? bare.replace(/^~(?=\/)/, () => home).replace(/\\([^])/g, "$1"))
+}
+
+// The command with what was typed put in as data, never as shell code:
+// "$ARGUMENTS" is the whole text as one word, for a script that takes a
+// sentence; $ARGUMENTS is its words, for one that takes a path and flags.
+export function withArguments(command, args, home = homedir()) {
+  return command.replace(/"\$ARGUMENTS"|\$ARGUMENTS/g, (form) =>
+    form.startsWith('"') ? shellWord(args) : words(args, home).map(shellWord).join(" "))
 }
 
 // One injection's output: stdout and stderr in the order printed, trailing
@@ -81,12 +98,12 @@ export async function expandSkill(text, { args = "", cwd = process.cwd(), env = 
   for (const line of lines) {
     const m = INJECTION.exec(line)
     if (!m) { out.push(withLibPath(line, lib)); continue }
-    const command = m[1].split("$ARGUMENTS").join(args)
-    if (offline && NETWORK.test(command)) {
+    // Tested before the arguments go in: a sentence that mentions gh calls nothing.
+    if (offline && NETWORK.test(m[1])) {
       out.push("(skipped: this injection needs the network)")
       continue
     }
-    out.push(await run(command, { cwd, env: runEnv, timeoutMs }))
+    out.push(await run(withArguments(m[1], args, env.HOME), { cwd, env: runEnv, timeoutMs }))
   }
   return out.join("\n")
 }

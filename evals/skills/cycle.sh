@@ -40,7 +40,7 @@ has dev-implement '/dev-plan-manual'    'and the refusal has to name where that 
 # dev-plan-manual: the plan nobody but the developer implements. Its two modes
 # are decided by the injected blocks, not by the model, and its whole reason to
 # exist is that it never writes the code — so both are asserted here.
-has dev-plan-manual 'plan-input.sh" $ARGUMENTS' 'the brief arrives resolved, not guessed at'
+has dev-plan-manual 'plan-input.sh" "$ARGUMENTS"' 'the brief arrives resolved, not guessed at'
 has dev-plan-manual 'task-step.sh" $ARGUMENTS'  'coach mode needs the step injected, like /dev-implement'
 has dev-plan-manual '**Mode:** manual'   'the marker is what tells the two modes apart'
 has dev-plan-manual 'branch.sh'          'the step gets its own branch before a line is typed'

@@ -21,9 +21,9 @@
 #   - no SKILL.md mentions $ARGUMENTS outside an injection, where it would
 #     reach the model as literal text.
 #
-# $ARGUMENTS is replaced as raw unquoted text: a typed path reaches
-# plan-input.sh and task-step.sh whole, a sentence reaches them as words.
-# pi/expand.js keeps that rule.
+# "$ARGUMENTS" is the typed text whole, for plan-input.sh; $ARGUMENTS is its
+# words, for the scripts that take a path and flags. evals/pi/expand.sh holds
+# pi/expand.js to that.
 #
 # Injections that call gh reach the network and are skipped (--offline).
 # Needs git and node. Exits 0 when the blocks read as they should, 1 otherwise.
