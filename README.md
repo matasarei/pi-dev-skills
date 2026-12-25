@@ -14,6 +14,31 @@ Instead of relying on fragile multi-variable reasoning and prompt guesswork, the
 
 ---
 
+## Why a Harness
+
+A small local model can write the code. What it's bad at is finishing: it repeats a failing command, writes until the output limit, or stops with the work uncommitted. So we ran the same three-step task on Bonsai 27B with these skills and with plain Pi, three times each, with the same plan, settings and time limits. Plain Pi also had an `AGENTS.md` with the project's commands and the same working rules.
+
+| Bonsai 27B, 3 runs each | Plain Pi | With these skills |
+|---|---|---|
+| **Runs fully finished**: every step ticked, all tests passing, types clean | 1 of 3 | **3 of 3** |
+| **Steps ticked off** | 7 of 9 | **9 of 9** |
+| **Average time** for the whole task | 63 min | **36 min** |
+| Slowest run | 75 min | **47 min** |
+| **Tool calls lost to the output limit** | 6 | **0** |
+| **Commits made**, one asked for per step | 1 | **9** |
+| Tokens read, average per run | 10.0M | **2.5M** |
+| Tokens written, average per run | 77k | **39k** |
+
+**Where the difference comes from.** Mostly the last step: plain Pi averaged 51 minutes on it, against 8 with the skills. Each time it began with two long edits that ran to the output limit and wrote nothing. In two of the three runs it then repeated one failing `sed -i` more than 300 times, until the time limit. The guard refuses that command, and stops a loop after a few calls. See [Mechanics & Guardrails](#mechanics--guardrails).
+
+**What the skills don't improve:**
+* **The code itself.** Both sides passed all 26 hidden tests in every run. The difference is in finishing, not in how well the model codes.
+* **Every step.** The middle step was about three times slower with the skills, 26 minutes against 9.
+
+This is one task and one model, so take it as a clear direction, not an exact speed-up. Inkling 2 Mini finished the same task with the skills in 16 minutes, but hasn't been run without them. Every run is in the [results](bench/space-city/results.md) (note 18), and [`bench/space-city`](bench/space-city/README.md) says how to repeat them.
+
+---
+
 ## Recommended Models
 
 These skills are optimized for ~30B parameter local coding models:
