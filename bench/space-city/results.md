@@ -2,8 +2,8 @@
 
 One row per run of `run.sh`, appended by `score.sh`. See the README for what each column means. Every row up to note ⁷ ran with Pi's 300 s idle timeout, which dropped long tool calls in 4 of the 8 runs.
 
-| Date | Harness | Steps | Ticked | Step 1 /14 | Step 2 /7 | Step 3 /5 | Other failing | tsc | Outside the plan | Commits / step branches | Guard refusals | `TEST PASS` | Seconds | Tokens in/out |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Date | Harness | Steps | Ticked | Step 1 /14 | Step 2 /7 | Step 3 /5 | Other failing | tsc | Outside the plan | Commits / step branches | Guard refusals | `TEST PASS` | Seconds | Tokens in/out | Cut-offs | Loop stops |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-01 | pi@e2e3e3a | 1-3 | 1 | 14/14 | 7/7 | 5/5 | 17 | 1 errors | package-lock.json¹ | 1 / 2 | 1 | 0 | 3017 | 2861856/61233 |
 | 2026-11-02 | pi@e049e36 | 1-3 | 1 | 14/14 | 6/7 | 3/5 | 6 | 2 errors | none | 1 / 2 | 23 | 1 | 1887 | 5310929/42001 |
 | 2026-11-03 | pi@1d6bf4d | 1-3 | 1 | 14/14 | 0/7² | 0/5² | 0 | 31 errors | none | 1 / 2 | 3 | 2 | 461 | 170382/3531 |

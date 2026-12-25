@@ -118,6 +118,15 @@ scenario no-resumes "$two" 2 stop,done 10 0 0 1
 scenario two-resumes "$two" 2 stop,stop,done 10 2 0 3
 [ -s "$d/logs/step-2-retry2.jsonl" ] || note "two-resumes: no step-2-retry2.jsonl"
 
+# The stock variant has no commands: it is asked in a sentence, and resumed in one.
+d="$work/stock"; mkdir -p "$d/proj/.tasks" "$d/logs" "$d/fake"
+printf '# P\n\n## Steps\n\n%b' "$two" > "$d/proj/.tasks/plan.md"
+FAKE_PI_DIR="$d/fake" FAKE_PI_SESSIONS=stop,done FAKE_PI_STEP=2 PATH="$work/bin:$PATH" \
+  bash "$runner" "$d/proj" .tasks/plan.md 2 m "$d/logs" 10 stock || note "stock: exit $?, wanted 0"
+[ "$(wc -l < "$d/fake/prompts" | tr -d ' ')" = 2 ] || note "stock: wanted a session and a resume, got $(cat "$d/fake/prompts")"
+grep -q '/dev-' "$d/fake/prompts" && note "stock: a /dev- command was sent"
+[ "$(grep -c 'step 2, only that step' "$d/fake/prompts")" = 2 ] || note "stock: a prompt does not name the step: $(cat "$d/fake/prompts")"
+
 if [ "$fails" -gt 0 ]; then
   printf 'run-step: %s failure(s)\n' "$fails"
   exit 1
