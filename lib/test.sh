@@ -20,8 +20,8 @@
 #   TEST MISSING — no test command in the profile; this repository may have none
 #   TEST TIMEOUT — no result after 600s; a hang is a failure, not a slow pass
 #
-# On anything but PASS the runner's last 20 lines follow, so the failure can be
-# read without running it again. Exit 0 pass or open, 1 fail or timeout, 2 nothing
+# On anything but PASS the runner's last 20 lines follow, under the first errors when
+# those are further up, so the failure can be read without running it again. Exit 0 pass or open, 1 fail or timeout, 2 nothing
 # ran. Open means only tests test-open.sh recorded fail: not a pass, and /dev-pr refuses.
 #
 # The verdict is also written to .devskills/test-result as "<HEAD sha> <verdict>",
@@ -109,6 +109,43 @@ rc=$?
 
 OPEN_LIST=.devskills/open-tests
 
+# What goes below the verdict: the last 20 lines, and above them the errors they leave
+# out. A runner prints the error first and then its own stack, so in 84 of the bench
+# logs' 96 failing runs every line saying what broke was above the tail, and the model
+# went looking for it. An error is the line after a failing test's name, or a line that
+# reads as one in any runner's words. Each is shown once, under the first test it broke,
+# five at most. npm's update notice is dropped: it took up a quarter of the tail.
+shown() {
+  printf '%s\n' "$out" | grep -v '^npm notice' | awk '
+    function add(text) {
+      if (text in seen) return
+      seen[text] = 1; at[++n] = NR; head[n] = name; body[n] = text; name = ""
+    }
+    { line[NR] = $0 }
+    /^[[:space:]]*$/ { next }
+    /^[[:space:]]*FAIL[[:space:]]+[^[:space:]]+ (>|\[)/ || /^[[:space:]]*● / || /^[0-9]+\) [^ ]+::/ || /^[[:space:]]*--- FAIL:/ {
+      if (!wait) name = $0
+      wait = 1; next
+    }
+    wait { wait = 0; add($0); next }
+    /^[[:space:]]*(E[[:space:]]+)?[A-Za-z_.]*(Error|Exception)( \[[A-Z_]+\])?: / ||
+    /^E[[:space:]]+assert / || /: ERROR: / || /^error(\[E[0-9]+\])?: / ||
+    /^(PHP )?(Parse|Fatal) error:/ || /^[^[:space:]:]+\.go:[0-9]+:[0-9]+: / { name = ""; add($0) }
+    END {
+      from = NR > 20 ? NR - 19 : 1
+      for (i = 1; i <= n; i++) {
+        if (at[i] >= from) continue
+        if (++k == 1) print "First errors, from above the last 20 lines:"
+        if (k > 5) continue
+        if (head[i] != "") print substr(head[i], 1, 300)
+        print substr(body[i], 1, 300)
+      }
+      if (k > 5) printf "(and %d more)\n", k - 5
+      if (k) print "Last 20 lines:"
+      for (i = from; i <= NR; i++) print line[i]
+    }'
+}
+
 # The whole output, for test-open.sh: below a verdict only its tail is shown, and
 # it has to read every failing name. A red run fails on purpose, so it doesn't count.
 [ -z "$RED" ] && mkdir -p .devskills 2>/dev/null && printf '%s\n' "$out" > .devskills/test-output 2>/dev/null
@@ -185,7 +222,7 @@ if [ -n "$RED" ]; then
   if [ -n "$sha" ] && mkdir -p .devskills 2>/dev/null; then
     printf '%s %s %s %s\n' "$sha" "${branch:--}" "$SCOPED" "$verdict" > .devskills/red-result 2>/dev/null || true
   fi
-  printf '%s\n' "$out" | tail -20
+  shown
   case "$verdict" in "RED PROVEN"*) exit 0 ;; *) exit 1 ;; esac
 fi
 
@@ -193,7 +230,7 @@ if [ -n "$TIMEOUT" ] && [ "$rc" -eq 124 ]; then
   verdict="TEST TIMEOUT — no result after ${SECS}s; a hang is a failure, not a slow pass"
   printf '%s\n' "$verdict"
   receipt "$verdict"
-  printf '%s\n' "$out" | tail -20
+  shown
   exit 1
 fi
 
@@ -232,12 +269,12 @@ if open_names; then
   verdict="TEST OPEN | $summary | open: $(printf '%s\n' "$names" | paste -sd, - | sed 's/,/, /g')"
   printf '%s\n' "$verdict"
   receipt "$verdict"
-  printf '%s\n' "$out" | tail -20
+  shown
   exit 0
 fi
 
 verdict="TEST FAIL | $summary"
 printf '%s\n' "$verdict"
 receipt "$verdict"
-printf '%s\n' "$out" | tail -20
+shown
 exit 1

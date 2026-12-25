@@ -329,6 +329,69 @@ run
 case "$(first)" in "TEST PASS"*) ;; *) note "open, then passing: '$(first)'" ;; esac
 [ -e "$open_list" ] && note 'a full pass did not empty the list'
 
+# The cause, when it is above the last 20 lines. vitest prints the error, then a stack
+# through its own code, and npm its update notice, so in 84 of the
+# bench logs' 96 failing runs the tail had no cause in it, and the model went looking.
+shows() { printf '%s\n' "$out" | grep -qF -- "$1" || note "$2: does not show '$1': $out"; }
+hides() { printf '%s\n' "$out" | grep -qF -- "$1" && note "$2: shows '$1'"; }
+profile '"sh ./runner.sh"' '"sh ./vitest.sh {name}"'
+for how in --scoped --red; do
+  run "$how" load
+  shows 'Error: Failed to resolve import "../core/costs" from "src/__tests__/zzload.test.ts"' "vitest load $how"
+  shows ' FAIL  src/__tests__/zzload.test.ts' "vitest load $how"
+  hides 'npm notice' "vitest load $how"
+done
+case "$(first)" in "RED UNCLEAR |"*) ;; *) note "vitest load: the verdict is no longer the first line: '$(first)'" ;; esac
+run --scoped fail
+shows ' FAIL  src/__tests__/zzred.test.ts > zzred > adds' 'vitest fail'
+shows 'AssertionError: expected 2 to be 3' 'vitest fail'
+[ "$(printf '%s\n' "$out" | grep -c 'AssertionError: expected 2 to be 3')" = 1 ] || note 'vitest fail: the error is shown twice'
+
+# Every runner's way of naming a cause, above 30 lines of anything else.
+cat > "$work/cause.sh" <<'SH'
+printf 'console.log from a test\n'
+cat "./cause.txt"
+i=0; while [ $i -lt 30 ]; do echo "   at frame $i"; i=$((i + 1)); done
+echo "Tests  2 failed | 1 passed"
+exit 1
+SH
+profile '"sh ./cause.sh"' null
+cause() { # cause <what> <runner output> <line it has to show>...
+  what="$1"; printf -- "$2" > "$work/cause.txt"; shift 2
+  run
+  [ "$rc" -eq 1 ] || note "$what: exit $rc, want 1"
+  case "$(first)" in "TEST FAIL | Tests  2 failed"*) ;; *) note "$what: '$(first)'" ;; esac
+  for line in "$@"; do shows "$line" "$what"; done
+  shows 'at frame 29' "$what"
+  hides 'console.log from a test' "$what"
+}
+cause esbuild 'Error: Transform failed with 1 error:\n/app/src/a.ts:116:11: ERROR: Expected ";" but found "x"\n' '/app/src/a.ts:116:11: ERROR: Expected ";"'
+cause jest '  ● slug › cuts\n\n    expect(received).toBe(expected) // Object.is equality\n' '● slug › cuts' 'expect(received).toBe(expected)'
+cause jest-load '  ● Test suite failed to run\n\n    Cannot find module "./slug" from "a.test.js"\n' 'Cannot find module "./slug"'
+cause phpunit '1) Tests\\\\SlugTest::test_cut\nFailed asserting that false is true.\n' 'SlugTest::test_cut' 'Failed asserting that false is true.'
+cause php-parse 'PHP Parse error:  syntax error, unexpected token "}" in a.php on line 9\n' 'PHP Parse error:  syntax error'
+cause pytest "E   ModuleNotFoundError: No module named 'slug'\n" "ModuleNotFoundError: No module named 'slug'"
+cause pytest-assert 'E       assert 2 == 3\n' 'assert 2 == 3'
+cause node '\342\234\226 cuts (1ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n' 'AssertionError [ERR_ASSERTION]: Expected values'
+cause go '--- FAIL: TestCut (0.00s)\n    slug_test.go:9: got 2, want 3\n' '--- FAIL: TestCut' 'got 2, want 3'
+cause go-build './slug_test.go:9:2: undefined: Truncate\n' 'undefined: Truncate'
+cause cargo 'error[E0425]: cannot find function `cut` in this scope\n' 'error[E0425]: cannot find function'
+
+# Many tests with one cause show it once, and a long list is cut with its count.
+{ for i in 1 2 3 4 5 6 7 8 9; do printf ' FAIL  a.test.ts > t%s\nTypeError: Cannot read properties of null\n' "$i"; done; } > "$work/cause.txt"
+run
+[ "$(printf '%s\n' "$out" | grep -c 'TypeError')" = 1 ] || note 'one cause for nine tests: not shown once'
+shows ' FAIL  a.test.ts > t1' 'one cause for nine tests'
+{ for i in 1 2 3 4 5 6 7 8 9; do printf ' FAIL  a.test.ts > t%s\nAssertionError: expected %s to be 0\n' "$i" "$i"; done; } > "$work/cause.txt"
+run
+[ "$(printf '%s\n' "$out" | grep -c 'AssertionError')" = 5 ] || note "nine causes: $(printf '%s\n' "$out" | grep -c 'AssertionError') shown, want 5"
+shows '4 more' 'nine causes'
+[ "$(printf '%s\n' "$out" | wc -l)" -le 35 ] || note 'nine causes: more than 35 lines'
+# Nothing found above the tail: nothing is added.
+: > "$work/cause.txt"
+run
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 21 ] || note 'no cause: something was added'
+
 if [ "$fails" -eq 0 ]; then
   printf 'test: pass, fail, missing, scoped, timeout and red each get their verdict line\n'
 else
