@@ -22,6 +22,15 @@ One row per run of `run.sh`, appended by `score.sh`. See the README for what eac
 | 2026-11-08 | pi@d619c4c | 1-3 | 1¹⁵ | 14/14 | 7/7 | 5/5 | 3 | clean | none | 1 / 2 | 11 | 2 | 2350 | 5078227/52477 |
 | 2026-11-09 | pi@fe5978d | 1-3 | 3¹⁶ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 2 / 3 | 11 | 6 | 2115 | 2411325/49980 |
 | 2026-11-26 | pi@7e67c89 | 1-3 | 3¹⁷ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 5 | 4 | 937 | 1076429/25606 |
+| 2026-12-25 | pi@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 17 | 4 | 2437 | 2806825/43800 | 0 | 3 |
+| 2026-12-25 | pi+sampling@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 2 / 3 | 10 | 5 | 2025 | 2371772/35542 | 0 | 0 |
+| 2026-12-25 | stock@d9ca374 | 1-3 | 2¹⁸ | 14/14 | 7/7 | 5/5 | 1 | clean | none | 0 / 0 | 0 | 0 | 4072 | 14435160/87765 | 2 | 0 |
+| 2026-12-25 | pi@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 12 | 8 | 1210 | 1405623/23973 | 0 | 1 |
+| 2026-12-25 | pi+sampling@d9ca374 | 1-3 | 2¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 2 / 2 | 5 | 2 | 2360 | 11534930/40451 | 0 | 0 |
+| 2026-12-25 | stock@d9ca374 | 1-3 | 2¹⁸ | 14/14 | 7/7 | 5/5 | 0 | 13 errors | none | 0 / 0 | 0 | 0 | 4487 | 14898049/87159 | 2 | 0 |
+| 2026-12-25 | pi@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 8 | 20 | 2831 | 3327032/48604 | 0 | 0 |
+| 2026-12-25 | pi+sampling@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 11 | 7 | 2395 | 3221447/44255 | 1 | 0 |
+| 2026-12-25 | stock@d9ca374 | 1-3 | 3¹⁸ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 1 / 0 | 0 | 0 | 2721 | 729971/55484 | 2 | 0 |
 
 ¹ Run `20261101-230245-pi`, the first baseline, before the step gates. Session 1 did not stop after step 1 and left step 2 half done; sessions 2 and 3 never ran `branch.sh`, and session 2 deleted `node_modules` and `package-lock.json` and reinstalled on the host. Scored on a copy with the pinned lock file (`score.sh` does that itself since `fbf868f`), so the code's score is the model's and the lock-file change is still listed. The other failing tests are the model's own, flaky because they place zones where the random LandingBase can be: 17 in this re-score, 18 by hand.
 
@@ -60,3 +69,19 @@ Both rows are re-scored with the per-result refusal count (`227f9b0`); before it
 ¹⁶ Run `20261109-175338-pi`, the first with the traced re-run of a failing test (`fix/test-trace`, #23). All 3 steps ticked, every hidden test passed, none of the model's tests failed, and tsc is clean. Step 1 took 91 s. Step 2 took 1908 s over two sessions. Its first session wrote a `clearZone` that threw `TypeError: Cannot read properties of null (reading 'type')`. The trace fired twice (results 15 and 19), both times on a test the step had added, and both traces stopped at the line that threw: `if (base) manager.clearZone(base.centerX, base.centerY);   threw: TypeError: …`. This time the code was at fault, not the test, and the model fixed `clearZone` (and one test). Its tests passed at result 25, about 820 s in. The rest of that session went on tsc errors in its own test file (`'startFunds' is declared but its value is never read`, `'Crater'` where a `TerrainType` belongs): two edits didn't match, and `sed -i` without a suffix failed on macOS's BSD sed until the guard ended the session on the third identical call. The resume (34 calls, about 410 s) fixed those with `edit`, got `TEST PASS` from `test.sh`, ticked and committed. Step 3 (116 s) found its refund already written in step 2, ran the suite, and ticked with nothing to commit, hence 2 commits for 3 step branches. No `*.trace.*` copy was left in the tree. It's one run, not a baseline.
 
 ¹⁷ Run `20261126-101142-pi`, with `lmstudio/thinkingmachines/inkling-2-mini` (`131072` context, `maxTokens: 16384`, `16.84 GiB` / `18.08 GB` loaded in LM Studio) after #27 (`7e67c89`). All 3 steps ticked in their first session with 0 resumes (512 s, 234 s, and 191 s), every hidden test passed, none of the model's tests failed, and `tsc` is clean. Not comparable as a `prism-ml/bonsai-27b` baseline; one run of a different model.
+
+¹⁸ Nine runs on 2026-12-25, one commit (`d9ca374`), `prism-ml/bonsai-27b`, interleaved in three rounds: the skills at temperature 0 (`pi`), the skills with the model card's sampling (`pi+sampling`) and plain Pi (`stock`). The rows are in run order. A full pass is 3 ticked, 26/26 hidden tests, no other test failing and `tsc` clean.
+
+| | Full passes | Mean seconds | Step 2, seconds | Step 3, seconds | Cut-offs | Loop stops |
+|---|---|---|---|---|---|---|
+| `pi` | 3 of 3 | 2159 | 1595, 818, 2261 | 747, 296, 330 | 0 | 4 |
+| `pi+sampling` | 2 of 3 | 2260 | 1590, 2147, 1321 | 301, 7 (gated), 864 | 1 | 0 |
+| `stock` | 1 of 3 | 3760 | 339, 735, 587 | 3601, 3600, 1926 | 6 | 0 |
+
+The rule, set before the runs, was that only a gap of 2 full passes counts. So the skills beat plain Pi, and the two samplings can't be told apart. It is three runs each of one task. Every run passed all 26 hidden tests: the difference is in finishing, not in the code.
+
+- **Where `stock` loses.** All three step 3 sessions began with two `edit` calls that ran to the output limit, about 13 to 18 minutes with nothing written. Its other long edits failed validation, because Bonsai sends Pi's nested `edits` as a string. In rounds 1 and 2 the resume then repeated a failing BSD `sed -i` more than 300 times until the time limit. It also never committed after steps 1 and 2, though `stock-agents.md` asks for it; that isn't in the full-pass rule. Loop stops are 0 because plain Pi has nothing that stops a loop.
+- **Where the skills lose.** Step 2 is about 3 times slower than `stock`'s, and 4 of the 6 needed a resume. In round 3 `pi` ran `git checkout HEAD -- <files>` over its own uncommitted work and wrote the step again, five times over; each cycle held different calls, so the loop breaker saw no repeat, and nothing refuses a checkout that discards changes. In round 2 `pi+sampling` broke the braces of `cityManager.ts` with its small edits and spent about 25 minutes looking for the missing one. Most of `stock`'s edits were refused, so it rewrote the file whole and avoided this.
+- **Why `pi+sampling` missed.** In round 2 its resume committed `cityManager.ts` without `cityManager.test.ts`, and `tick.sh` ticked the step anyway. `branch.sh` then refused to start step 3 with uncommitted changes.
+
+Round 1's `stock` run ended as LM Studio's model process crashed. Its row was already complete, and the model was reloaded with the same settings for the other six.
