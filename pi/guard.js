@@ -10,6 +10,8 @@
 //   --no-verify on any git command
 //   git push to main, master, or the profile's baseBranch, in every ref shape
 //   git commit while HEAD is on main, master, or the profile's baseBranch
+//   git checkout, restore, reset --hard, switch -f or clean that would throw away
+//   uncommitted work, judged by what the tree holds (pi/discard.js)
 //   gh pr merge, gh pr review --approve, gh release create|edit|delete|upload,
 //   gh workflow run|enable|disable, gh api …/merge
 //   rm of node_modules, vendor or a lock file, which the profile's install provides
@@ -53,6 +55,7 @@ import { existsSync, statSync, readFileSync } from "node:fs"
 import { join, dirname, resolve } from "node:path"
 import { LIB, shellWord } from "./lib-path.js"
 import { syntaxHint } from "./brackets.js"
+import { discardReason } from "./discard.js"
 import { editMissHint } from "./edit-miss.js"
 import { tscLines } from "./tsc-lines.js"
 
@@ -522,6 +525,7 @@ export function check(event, cwd, loop) {
   if (tool !== "bash") return undefined
   const reason = reasonToRefuse(input.command, baseBranches(cwd), currentBranch(cwd)) ??
     reasonToRefuseRun(input.command, readProfile(cwd)) ??
+    discardReason(input.command, cwd) ??
     inPlaceSedReason(input.command)
   return reason ? refuse(reason) : undefined
 }
