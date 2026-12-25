@@ -31,7 +31,7 @@ flat "$plan" | grep -q 'never - \[ \]' || note 'dev-plan: does not warn that "- 
 for tool in plan-input.sh plan-check.sh step-budget.sh learned.md; do
   grep -q "$tool" "$plan" || note "dev-plan: never names $tool"
 done
-grep -q '^!`.*plan-input.sh" \$ARGUMENTS' "$plan" || note 'dev-plan: the brief is not injected through plan-input.sh $ARGUMENTS'
+grep -q '^!`.*plan-input.sh" "\$ARGUMENTS"' "$plan" || note 'dev-plan: the brief is not injected through plan-input.sh $ARGUMENTS'
 flat "$plan" | grep -q 'OVER — kept:' || note 'dev-plan: an unsplittable OVER step has no wording to keep it'
 flat "$plan" | grep -q '\[assumed\]' || note 'dev-plan: unanswered questions are not tagged [assumed]'
 flat "$plan" | grep -q 'Shell before reading' || note 'dev-plan: the CLI-first block is missing'

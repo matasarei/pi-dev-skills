@@ -45,7 +45,7 @@ pi install ./pi-dev-skills        # loaded from the checkout, not copied
 * **GitHub CLI (`gh`)** for pull request skills (`gh auth login`).
 * **Docker** (recommended — skills run tests inside project containers by default).
 
-> **Invoking Skills**: every skill is a Pi command — type `/dev-plan add a CSV export` or `/dev-implement .tasks/csv-export.md`. They are deliberately not Pi skills: Pi would list each one in the system prompt and leave its `!` lines unrun. `pi/commands.js` registers one command per `skills/*/SKILL.md`, runs those lines with `pi/expand.js` — `$ARGUMENTS` replaced by what you typed, each command run in the project — and sends the result as your message, so the model starts from facts already computed.
+> **Invoking Skills**: every skill is a Pi command — type `/dev-plan add a CSV export` or `/dev-implement .tasks/csv-export.md`. They are deliberately not Pi skills: Pi would list each one in the system prompt and leave its `!` lines unrun. `pi/commands.js` registers one command per `skills/*/SKILL.md`, runs those lines with `pi/expand.js` — `$ARGUMENTS` replaced by what you typed, quoted so none of it runs, each command run in the project — and sends the result as your message, so the model starts from facts already computed.
 
 ---
 

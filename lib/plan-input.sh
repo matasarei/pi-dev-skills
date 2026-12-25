@@ -25,8 +25,25 @@ set -u
 
 ARG="$*"
 # Surrounding quotes and whitespace are how people mark where prose ends; the
-# text is not shell-parsed, so they arrive as typed.
-ARG="$(printf '%s' "$ARG" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/')"
+# text is not shell-parsed, so they arrive as typed. Only the ends of the whole
+# text: a brief of several lines keeps its indentation and its inner quotes.
+trim() {
+  ARG="${ARG#"${ARG%%[![:space:]]*}"}"
+  ARG="${ARG%"${ARG##*[![:space:]]}"}"
+}
+trim
+for q in '"' "'"; do
+  inner="${ARG#"$q"}"; inner="${inner%"$q"}"
+  [ "$ARG" = "$q$inner$q" ] || continue
+  case "$inner" in *"$q"*) ;; *) ARG="$inner"; trim ;; esac
+done
+
+# A path as a terminal types it, ~/a\ b.md, when that names a file.
+if [ ! -f "$ARG" ]; then
+  typed="${ARG//\\/}"
+  case "$typed" in \~/*) typed="$HOME/${typed#??}" ;; esac
+  [ -f "$typed" ] && ARG="$typed"
+fi
 
 [ -n "$ARG" ] || { echo "EMPTY"; exit 65; }
 
@@ -48,6 +65,9 @@ issue() { # issue <owner/repo or empty> <n>
 }
 
 case "$ARG" in
+  *$'\n'*) # several lines are a brief, whatever the first one looks like
+    echo "TEXT"; printf '%s\n' "$ARG"
+    ;;
   http*://*/issues/[0-9]*)
     issue "$(printf '%s' "$ARG" | sed -E 's#^https?://[^/]+/([^/]+/[^/]+)/issues/.*#\1#')" \
           "$(printf '%s' "$ARG" | sed -E 's#.*/issues/([0-9]+).*#\1#')"

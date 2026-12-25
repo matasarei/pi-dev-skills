@@ -13,6 +13,11 @@
 # shown $DEV_SKILLS_LIB, the model sometimes filled in a home of its own and
 # ran whatever copy find turned up. withLibPath() is checked on each form, and
 # a skill expanded with the variable unset still runs its injections here.
+#
+# What was typed after the command is data. It used to be pasted into the bash
+# line, so "don't" broke it and $(...) ran. "$ARGUMENTS" is the text whole, as
+# one word; $ARGUMENTS is its words, a quoted path being one. The /dev-plan and
+# /dev-fix blocks are expanded too, so a skill that asks for the wrong form fails.
 # Needs node.
 #
 # Exits 0 when all of that holds, 1 otherwise.
@@ -85,4 +90,71 @@ process.exit(fails.length ? 1 : 0)
 JS
 
 node "$work/lib.mjs" "$root/pi/lib-path.js" "$root/pi/expand.js" "$root/lib" || fails=1
+
+cat > "$work/args.mjs" <<'JS'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+const [expandPath, root, work] = process.argv.slice(2)
+const { expandSkill } = await import(expandPath)
+const fails = []
+const cwd = join(work, "project")
+mkdirSync(join(cwd, "my plans"), { recursive: true })
+const ran = join(cwd, "RAN")
+
+// Each argument the injection's command received, one JSON string a line.
+const show = join(work, "show.mjs")
+writeFileSync(show, "for (const a of process.argv.slice(2)) console.log(JSON.stringify(a))\n")
+const received = async (form, args) => {
+  const out = await expandSkill(`!\`node "$SHOW" ${form} 2>&1\``, { args, cwd, env: { SHOW: show, HOME: "/home/me" } })
+  try { return out.split("\n").filter(Boolean).map((l) => JSON.parse(l)) } catch { return `not run: ${out}` }
+}
+const check = async (form, args, want) => {
+  const got = await received(form, args)
+  if (JSON.stringify(got) !== JSON.stringify(want)) fails.push(`${form} given ${JSON.stringify(args)}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)
+}
+
+const prose = [
+  "don't drop the header",
+  "rename `touch RAN` in the docs",
+  "print $(touch RAN) as typed",
+  "one; touch RAN",
+  "one\ntouch RAN\n  - indented",
+  "a & b | c > RAN",
+  "keep $HOME and * and $& and \\ as typed",
+  'say "hi" twice',
+]
+for (const text of prose) await check('"$ARGUMENTS"', text, [text])
+await check('"$ARGUMENTS"', "", [""])
+
+await check("$ARGUMENTS", "", [])
+await check("$ARGUMENTS", ".tasks/plan.md --step 2", [".tasks/plan.md", "--step", "2"])
+await check("$ARGUMENTS", '"my plans/plan.md" --step 2', ["my plans/plan.md", "--step", "2"])
+await check("$ARGUMENTS", "'my plans/plan.md' 2", ["my plans/plan.md", "2"])
+await check("$ARGUMENTS", "my\\ plans/plan.md 2", ["my plans/plan.md", "2"])
+await check("$ARGUMENTS", "~/plan.md 2", ["/home/me/plan.md", "2"])
+await check("$ARGUMENTS", "don't stop", ["don't", "stop"])
+await check("$ARGUMENTS", "a\n$(touch RAN);b `touch RAN`", ["a", "$(touch", "RAN);b", "`touch", "RAN`"])
+if (existsSync(ran)) fails.push("typed text was executed: RAN exists")
+
+// The skills themselves: a brief reaches the block as typed.
+writeFileSync(join(cwd, "my plans", "brief.md"), "# A brief\n\nBuild the thing.\n")
+for (const name of ["dev-plan", "dev-plan-manual", "dev-fix"]) {
+  const skill = readFileSync(join(root, "skills", name, "SKILL.md"), "utf8")
+  const text = "don't lose `code`, $(touch RAN); or this:\n\n    indented line\nlast"
+  const block = await expandSkill(skill, { args: text, cwd, env: { DEV_SKILLS_LIB: join(root, "lib") }, offline: true })
+  if (!block.includes(`TEXT\n${text}`)) fails.push(`${name}: the brief did not arrive as typed`)
+  if (/syntax error|unexpected EOF|command not found/.test(block)) fails.push(`${name}: bash read the brief as code`)
+  for (const typed of ['"my plans/brief.md"', "my\\ plans/brief.md"]) {
+    const filed = await expandSkill(skill, { args: typed, cwd, env: { DEV_SKILLS_LIB: join(root, "lib") }, offline: true })
+    if (!filed.includes("FILE my plans/brief.md\n# A brief")) fails.push(`${name}: ${typed} was not read as a file`)
+  }
+}
+if (existsSync(ran)) fails.push("a skill executed typed text: RAN exists")
+
+for (const f of fails) console.log(`FAIL  ${f}`)
+if (!fails.length) console.log("expand: typed arguments reach the scripts as data, whole or as words")
+process.exit(fails.length ? 1 : 0)
+JS
+
+node "$work/args.mjs" "$root/pi/expand.js" "$root" "$work" || fails=1
 exit "$fails"

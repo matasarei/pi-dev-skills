@@ -42,6 +42,23 @@ run the export merges departments that share a name
 [ "$(first)" = 'TEXT' ] || note "sentence: first line '$(first)'"
 [ "$(printf '%s\n' "$out" | sed -n 2p)" = 'the export merges departments that share a name' ] || note 'sentence: not printed as typed'
 
+# A brief of several lines, one argument: whole, its indentation kept, and never
+# a missing path or an issue because of how its first line looks.
+brief="$(printf 'src/a.js breaks:\n\n    at b.js\n"quoted"\nend')"
+run "$brief"
+[ "$rc" -eq 0 ] || note "several lines: exit $rc, want 0"
+[ "$out" = "TEXT
+$brief" ] || note "several lines: not printed as typed: '$out'"
+run "$(printf 'a/b.js\nc')"
+[ "$(first)" = 'TEXT' ] || note "two lines, no space: first line '$(first)'"
+
+# A path as a terminal types it: a home directory, escaped spaces.
+mkdir -p "$work/my plans" && printf '# Spaced\n' > "$work/my plans/b.md"
+run 'my\ plans/b.md'
+[ "$(first)" = 'FILE my plans/b.md' ] || note "escaped space: first line '$(first)'"
+out="$(cd "$root" && HOME="$work" bash "$script" \~/brief.md 2>&1)"
+[ "$(first)" = "FILE $work/brief.md" ] || note "home path: first line '$(first)'"
+
 # A sentence with a bare number is a sentence, not an issue.
 run fix 12 rows
 [ "$(first)" = 'TEXT' ] || note "bare number: first line '$(first)'"
