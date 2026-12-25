@@ -119,8 +119,8 @@ stack, test on that stack **as well**, not instead.
 A GitHub remote is required to test `/dev-pr` and `/dev-pr-review` **end to end** — `gh` only
 speaks GitHub. Everything else works without one, and that is worth testing too: point the
 testbed at a GitLab remote (or remove `origin` entirely) and check that `/dev-pr` reports the
-right `forge:` and a `compare-url:` for that host rather than a GitHub link. See **Without CI,
-or without GitHub** in the README.
+right `forge:` and a `compare-url:` for that host rather than a GitHub link. See [Without CI, or
+without GitHub](docs/stacks.md#without-ci-or-without-github).
 
 **Before every test run:**
 
@@ -310,7 +310,7 @@ merged here without its final commit because of exactly that gap.
 - **Comments explain why, not what.** The scripts here are dense with *why* — a comment saying
   what the next line does is noise; one saying what breaks without it is the point.
 - **`SKILL.md` is a prompt, not documentation.** Under 90 lines and 5,000 bytes, description on
-  one line under 200 characters. Rationale belongs in the README. Adding a paragraph means
+  one line under 200 characters. Rationale belongs in `docs/`. Adding a paragraph means
   removing one — the cap is the reason a step fits in a 64k window.
 - **English** for everything: identifiers, commit messages, titles, bodies and the plans.
 
