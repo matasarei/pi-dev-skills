@@ -125,6 +125,7 @@ FAKE_PI_DIR="$d/fake" FAKE_PI_SESSIONS=stop,done FAKE_PI_STEP=2 PATH="$work/bin:
   bash "$runner" "$d/proj" .tasks/plan.md 2 m "$d/logs" 10 stock || note "stock: exit $?, wanted 0"
 [ "$(wc -l < "$d/fake/prompts" | tr -d ' ')" = 2 ] || note "stock: wanted a session and a resume, got $(cat "$d/fake/prompts")"
 grep -q '/dev-' "$d/fake/prompts" && note "stock: a /dev- command was sent"
+[ "$(grep -cF "Read $d/proj/.tasks/plan.md " "$d/fake/prompts")" = 2 ] || note "stock: a prompt does not give the absolute path: $(cat "$d/fake/prompts")"
 [ "$(grep -c 'step 2, only that step' "$d/fake/prompts")" = 2 ] || note "stock: a prompt does not name the step: $(cat "$d/fake/prompts")"
 
 if [ "$fails" -gt 0 ]; then

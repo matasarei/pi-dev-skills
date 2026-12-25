@@ -4,8 +4,9 @@
 #
 #   run-step.sh <project> <task-file> <n> <model> <logs-dir> <timeout-seconds> [variant]
 #
-# The stock variant has no /dev-implement, so it is asked in a sentence; the
-# sessions, resumes and limits are the same.
+# The stock variant has no /dev-implement, so it is asked in a sentence, with the
+# absolute path the skill would have shown: given a relative one, the model looked
+# for /tasks/ and then searched the disk. Sessions, resumes and limits are the same.
 #
 # A step used to get one session, so one bad session left uncommitted work that
 # gated every later step. The README's recovery for that is a fresh session with
@@ -44,8 +45,8 @@ attempt() {
 }
 
 if [ "$variant" = stock ]; then
-  start="Read $task and do step $n, only that step."
-  resume="Read $task and finish step $n, only that step. An earlier session started it: check git status and git diff first."
+  start="Read $proj/$task and do step $n, only that step."
+  resume="Read $proj/$task and finish step $n, only that step. An earlier session started it: check git status and git diff first."
 else
   start="/dev-implement $task --step $n"
   resume="/dev-implement $task --continue"

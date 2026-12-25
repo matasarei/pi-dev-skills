@@ -39,7 +39,8 @@ bash bench/space-city/run.sh pi
 (`BENCH_STEP_TIMEOUT`, in seconds), which counts as a step not done. Logs land in
 `bench/space-city/runs/` (git-ignored); the scored row is appended to [`results.md`](results.md).
 Re-score a finished run with `BENCH_RESULTS=/dev/null bash bench/space-city/score.sh <target-dir> <logs-dir>`
-(without it, the row is appended to `results.md` again).
+(without it, the row is appended to `results.md` again). The finished target is packed into the
+run's logs as `target.tgz` and removed, so a later run's model can't find it; unpack it to re-score.
 
 The run is headless: a skill that stops to ask ends its session, and the step counts as not done.
 A start the harness gates itself (a refused branch: `step-start.sh`'s `STOP`) never reaches the

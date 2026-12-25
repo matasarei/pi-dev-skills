@@ -83,6 +83,7 @@ fi
 command -v pi >/dev/null 2>&1 || die "pi is not installed"
 [ "$(pi --version 2>/dev/null)" = "$PI_VERSION" ] || die "pi is $(pi --version 2>/dev/null), the pin is $PI_VERSION"
 work="${BENCH_WORK:-$(mktemp -d "${TMPDIR:-/tmp}/bench-space-city.XXXXXX")}"
+mkdir -p "$work" && work="$(cd "$work" && pwd -P)" || die "no work folder"
 variant_meta="$(node "$here/variant.mjs" "$variant" "$LMS_MODEL" "$root" "$work/agent")" || die "no Pi config for the $variant variant"
 export PI_CODING_AGENT_DIR="$work/agent"
 loaded="$(pi list 2>/dev/null | grep -cF "$root")"
@@ -133,3 +134,12 @@ for n in $(seq "$first" "$last"); do
 done
 
 bash "$here/score.sh" "$proj" "$logs"
+scored=$?
+
+# A finished target left in the temp folder is an answer key: a model that lost its
+# path has run `find /`, which lists every one. So it is packed into the logs and
+# removed, unless the caller chose the folder.
+if [ "$scored" -eq 0 ] && [ -z "${BENCH_WORK:-}" ]; then
+  tar -czf "$logs/target.tgz" -C "$work" --exclude node_modules space-city && rm -rf "$work"
+fi
+exit "$scored"
