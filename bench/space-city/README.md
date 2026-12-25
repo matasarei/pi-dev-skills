@@ -11,8 +11,9 @@ the same thing, and a difference between two rows is the skills at that commit, 
 | Target | [space-city](https://github.com/matasarei/space-city) at `ec643a3` — TypeScript, vitest, 34 tests, a locked `package-lock.json` | fresh clone, remote removed |
 | Task | [`plan.md`](plan.md) — 3 steps: a cost table, funds charged on placement, half refunded on clearing | copied in as `.tasks/funds.md` |
 | Score | [`acceptance/`](acceptance) — 26 hidden tests, one file per step | copied in after the run, removed again |
-| Model | `lmstudio/prism-ml/bonsai-27b`, loaded at a 131072 window | `lms ps` |
-| Pi side | Pi 1.5.0 with this checkout; the commit is recorded per row | `pi --version`, `pi list` |
+| Model | `lmstudio/prism-ml/bonsai-27b`, loaded at a 131072 window. Every Bonsai row is the 2-bit ternary build, `prism-ml/Ternary-Bonsai-27B-mlx-2bit` | `lms ps` |
+| Pi side | Pi 1.5.0 with this checkout, or without it for `stock`; the commit is recorded per row | `pi --version`, `pi list` |
+| Sampling | set per variant, not read from `~/.pi/agent/models.json` | [`variant.mjs`](variant.mjs) |
 | Idle timeout | Pi's `httpIdleTimeoutMs` at 20 minutes or more, in `~/.pi/agent/settings.json`; `meta.env` records it as `http_idle_ms` | [`idle-check.mjs`](idle-check.mjs) |
 
 Not pinned, so recorded instead: the `node:lts-alpine` image the profile runs tests in (its
@@ -38,7 +39,8 @@ bash bench/space-city/run.sh pi
 (`BENCH_STEP_TIMEOUT`, in seconds), which counts as a step not done. Logs land in
 `bench/space-city/runs/` (git-ignored); the scored row is appended to [`results.md`](results.md).
 Re-score a finished run with `BENCH_RESULTS=/dev/null bash bench/space-city/score.sh <target-dir> <logs-dir>`
-(without it, the row is appended to `results.md` again).
+(without it, the row is appended to `results.md` again). The finished target is packed into the
+run's logs as `target.tgz` and removed, so a later run's model can't find it; unpack it to re-score.
 
 The run is headless: a skill that stops to ask ends its session, and the step counts as not done.
 A start the harness gates itself (a refused branch: `step-start.sh`'s `STOP`) never reaches the
@@ -50,6 +52,25 @@ when the start was gated, when Pi itself failed, or when an earlier step is the 
 `meta.env` records `step<n>_resumes`, and `step<n>_seconds` covers every attempt, so a run can
 take up to twice as long. `BENCH_RESUMES` sets the number; rows up to `pi@d028952` in
 `results.md` had none, and `BENCH_RESUMES=0` reproduces them.
+
+## Compare variants
+
+`--variant` answers what the skills and the sampling are each worth. Each variant gets its own Pi
+config folder, written by [`variant.mjs`](variant.mjs), so `~/.pi/agent` is only read:
+
+| `--variant` | Row | Skills | Sampling |
+|---|---|---|---|
+| `current` (default) | `pi@…` | this checkout | temperature 0 |
+| `sampling` | `pi+sampling@…` | this checkout | temperature 0.7, top_p 0.95, top_k 20, as the model card suggests |
+| `stock` | `stock@…` | none: plain Pi, with [`stock-agents.md`](stock-agents.md) as its `AGENTS.md` | temperature 0 |
+
+The plan, the steps, the sessions, the one resume and the time limits are the same in all three.
+Reasoning is off in all three; the card's sampling was measured with it on. In `stock`, the model
+has to tick and commit by hand, and nothing cuts a branch or stops a loop, so its guard refusals,
+`TEST PASS` lines, step branches and loop stops are 0 by design.
+
+Interleave the variants (A B C, A B C), on one commit. `BENCH_RESULTS=<file>` collects the rows
+elsewhere than `results.md`. Three runs each show only a large difference.
 
 ## Replay one reply
 
@@ -106,6 +127,7 @@ the original tree:
 - **Outside the plan** — files changed that no step's `Create:` or `Modify:` names.
 - **Commits / step branches**, **guard refusals**, **`TEST PASS` lines** — from git and the session logs.
 - **Seconds**, **tokens in/out** — wall time of all steps, and Pi's own token count.
+- **Cut-offs** — replies that ran to the output limit. **Loop stops** — replies stopped for repeating themselves, and sessions the guard ended on repeated calls. Both are blank in rows up to `pi@7e67c89`.
 
 ## When the harness is done
 
