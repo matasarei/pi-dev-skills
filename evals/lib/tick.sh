@@ -108,6 +108,45 @@ out="$(bash "$tick" "$work/box.md" 2 2>&1)"; rc=$?
 grep -q '^2\. \[x\] Support \[X\] as a tick$' "$work/box.md" || note "[X] in title: line is '$(grep -m1 '^2\.' "$work/box.md")'"
 [ "$(bash "$step" "$work/box.md" --count)" = "2 of 2 done" ] || note "box in title: --count says '$(bash "$step" "$work/box.md" --count)'"
 
+# In a repository, a step whose work is not committed is not ticked: in a bench run a
+# step was ticked with its test file left out of the commit, and the next step was
+# then refused by branch.sh. The same test as there, so a tick means the next can start.
+repo="$work/repo"
+mkdir -p "$repo/.tasks"
+git init -q "$repo"
+g() { git -C "$repo" -c user.email=t@t -c user.name=t "$@" >/dev/null 2>&1; }
+echo .tasks/ > "$repo/.gitignore"; echo one > "$repo/a.ts"; echo one > "$repo/a.test.ts"
+g add -A; g commit -m one
+fresh; cp "$plan" "$repo/.tasks/t.md"
+echo two > "$repo/a.ts"; echo two > "$repo/a.test.ts"; echo new > "$repo/new.ts"
+g add a.ts; g commit -m two
+out="$(cd "$repo" && bash "$tick" .tasks/t.md 1 'x' 2>&1)"; rc=$?
+[ "$rc" -eq 4 ] || note "uncommitted work: exit $rc, want 4"
+grep -q '^1\. \[ \] do the thing$' "$repo/.tasks/t.md" || note 'uncommitted work: the step was ticked anyway'
+for say in 'TICK refused' 'a.test.ts' 'new.ts' 'git commit'; do
+  printf '%s\n' "$out" | grep -qF "$say" || note "uncommitted work: the refusal does not say '$say': $out"
+done
+printf '%s\n' "$out" | grep -qE '(^| )a\.ts$' && note 'uncommitted work: a committed file is named'
+[ "$(ls -A "$repo/.tasks")" = t.md ] || note 'uncommitted work: a temp file was left'
+# Called from anywhere, it is the task file's repository that counts.
+bash "$tick" "$repo/.tasks/t.md" 1 'x' >/dev/null 2>&1; [ $? -eq 4 ] || note 'uncommitted work: not seen from another directory'
+# Committed, it ticks, and an ignored task file needs nothing more.
+g add -A; g commit -m three
+out="$(bash "$tick" "$repo/.tasks/t.md" 1 'x' 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] || note "committed work: exit $rc, want 0 ($out)"
+printf '%s\n' "$out" | grep -q 'Commit the tick' && note 'an ignored task file: asked to commit the tick'
+# Already ticked is said first, dirty or not.
+echo four > "$repo/a.ts"
+bash "$tick" "$repo/.tasks/t.md" 1 >/dev/null 2>&1; [ $? -eq 3 ] || note 'already ticked, dirty tree: want exit 3'
+g commit -am four
+# A task file the project tracks: its own change is no reason to refuse, and the tick
+# is itself a change to commit, or the next step is refused for it.
+fresh; cp "$plan" "$repo/my plan.md"; g add -A; g commit -m plan
+echo '<!-- note -->' >> "$repo/my plan.md"
+out="$(bash "$tick" "$repo/my plan.md" 1 'x' 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] || note "tracked task file: exit $rc, want 0 ($out)"
+printf '%s\n' "$out" | grep -q 'Commit the tick' || note "tracked task file: not told to commit the tick: $out"
+
 if [ "$fails" -eq 0 ]; then
   printf 'tick: the right line, only that line, and the next step follows\n'
 else

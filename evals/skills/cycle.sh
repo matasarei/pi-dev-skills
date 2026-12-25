@@ -104,6 +104,8 @@ has dev-fix       'test.sh'    'a fix proves itself with the same verdict line'
 has dev-verify    'test.sh'    'and so does verification'
 grep -q 'git switch -c step/' "$skills/dev-implement/SKILL.md" \
   && note 'dev-implement: the hand-typed branch fallback is back'
+flat dev-implement | grep -q 'Commit, then tick' \
+  || note 'dev-implement: tick.sh refuses uncommitted work, so the commit has to come first'
 flat dev-implement | grep -q 'Tick step in task file' \
   && note 'dev-implement: ticking by hand is back'
 
