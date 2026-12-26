@@ -141,6 +141,19 @@ want testScoped 'null' 'a jest suite has no proven scoped form'
 mkdir -p "$work/nodeci/.github/workflows" && printf '{"name":"w","private":true,"scripts":{"test":"node --test"}}\n' > "$work/nodeci/package.json"
 printf 'jobs:\n  t:\n    steps:\n      - run: npm test\n' > "$work/nodeci/.github/workflows/ci.yml"
 manifest_case nodeci Node 'npm test' 'env NODE_OPTIONS=--test-name-pattern={name} npm test'
+# The type check, for a TypeScript project only: its own script when it has one.
+types_case() { # types_case <dir> <package.json> <tsconfig: yes|no> <typecheck>
+  mkdir -p "$work/$1"; printf '%s\n' "$2" > "$work/$1/package.json"
+  [ "$3" = yes ] && printf '{}\n' > "$work/$1/tsconfig.json"
+  got="$(cd "$work/$1" && bash "$profile" --reprofile 2>/dev/null | sed -n 's/^  "typecheck": "\{0,1\}\(.*[^",]\)"\{0,1\},$/\1/p')"
+  case "$got" in "$4"|*" $4") ;; *) note "$1: typecheck is '$got', want '$4'" ;; esac
+}
+types_case tsplain '{"devDependencies":{"typescript":"^5"}}' yes 'npx tsc --noEmit'
+types_case tsscript '{"scripts":{"typecheck":"tsc -b"},"devDependencies":{"typescript":"^5"}}' yes 'npm run typecheck'
+types_case tsdash '{"scripts":{"type-check":"tsc -b"},"devDependencies":{"typescript":"^5"}}' yes 'npm run type-check'
+types_case tsnoconfig '{"devDependencies":{"typescript":"^5"}}' no null
+types_case jsonly '{"devDependencies":{"jest":"^5"}}' yes null
+
 # vitest reads a positional argument as a file filter, which is what a plan's
 # Red: line names, and npm passes what follows `--` on to it. Both the plain
 # script and a CI command naming a vitest script get it.

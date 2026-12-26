@@ -147,6 +147,51 @@ out="$(bash "$tick" "$repo/my plan.md" 1 'x' 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] || note "tracked task file: exit $rc, want 0 ($out)"
 printf '%s\n' "$out" | grep -q 'Commit the tick' || note "tracked task file: not told to commit the tick: $out"
 
+# Types. A bench run ticked a step that had just added 11 type errors, after calling them
+# pre-existing. The check is a stub here: it prints types.out and fails when there is any.
+ty="$work/types repo"
+mkdir -p "$ty/.tasks" "$ty/.devskills"
+git init -q -b main "$ty"
+g() { git -C "$ty" -c user.email=t@t -c user.name=t "$@" >/dev/null 2>&1; }
+printf '.tasks/\n.devskills/\n' > "$ty/.gitignore"
+printf '{\n  "baseBranch": "main",\n  "typecheck": "cat .devskills/types.out; test ! -s .devskills/types.out",\n  "timeoutTool": null\n}\n' > "$ty/.devskills/profile.json"
+echo one > "$ty/a.ts"; echo one > "$ty/old.ts"
+g add -A; g commit -m base
+types() { printf "$1" > "$ty/.devskills/types.out"; }
+ticks() { out="$(bash "$tick" "$ty/.tasks/t.md" "$1" 'x' 2>&1)"; rc=$?; }
+said() { printf '%s\n' "$out" | grep -qF -- "$1"; }
+fresh; cp "$plan" "$ty/.tasks/t.md"
+g switch -c step/t-1; echo two > "$ty/a.ts"; g commit -am one
+# An error in a file the step changed: refused, naming it, whichever way tsc prints it.
+for line in "a.ts(3,7): error TS6133: 'x' is declared\n" "\033[96ma.ts\033[0m:3:7 - error TS6133: 'x' is declared\n"; do
+  types "$line"; ticks 1
+  [ "$rc" -eq 4 ] || note "type error in a changed file: exit $rc, want 4 ($out)"
+  said 'TICK refused' && said 'TS6133' || note "type error in a changed file: the refusal does not show it: $out"
+  grep -q '^1\. \[ \]' "$ty/.tasks/t.md" || note 'type error in a changed file: ticked anyway'
+  [ "$(ls -A "$ty/.tasks")" = t.md ] || note 'type error: a temp file was left'
+done
+# An error elsewhere, with nothing known of how the step found it: ticked, and said.
+types "old.ts(1,1): error TS1: old\n"; ticks 1
+[ "$rc" -eq 0 ] || note "type error elsewhere: exit $rc, want 0 ($out)"
+said 'old.ts(1,1)' || note "type error elsewhere: not mentioned: $out"
+# The same after a step that ticked clean: this step brought it.
+fresh; cp "$plan" "$ty/.tasks/t.md"; types ''; ticks 1
+[ "$rc" -eq 0 ] || note "clean types: exit $rc, want 0 ($out)"
+said Types && note "clean types: something was said: $out"
+g switch -c step/t-2; echo three > "$ty/a.ts"; g commit -am two
+types "old.ts(1,1): error TS1: old\n"; ticks 2
+[ "$rc" -eq 4 ] || note "types were clean before the step: exit $rc, want 4 ($out)"
+# Only this step's files count, not the step before's.
+rm -f "$ty/.devskills/types-clean"
+g switch -c step/t-3; echo four > "$ty/old.ts"; g commit -am three
+types "a.ts(1,1): error TS1: earlier\n"; ticks 3
+[ "$rc" -eq 0 ] || note "a file only an earlier step changed: exit $rc, want 0 ($out)"
+# A check that could not run is no reason to refuse, and is not called clean.
+types 'docker: command not found\n'; ticks 2
+[ "$rc" -eq 0 ] || note "type check did not run: exit $rc, want 0 ($out)"
+said 'not checked' || note "type check did not run: not said: $out"
+[ -f "$ty/.devskills/types-clean" ] && note 'type check did not run: recorded as clean'
+
 if [ "$fails" -eq 0 ]; then
   printf 'tick: the right line, only that line, and the next step follows\n'
 else

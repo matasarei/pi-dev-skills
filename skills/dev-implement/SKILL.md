@@ -33,7 +33,7 @@ Uncommitted changes not yours → stop and ask. Resuming (`--continue`) → the 
 
 ## Step 3 — Prove it
 
-Run the step's `Check:` command, then:
+Run the commands under **Commands** below, or the step's `Check:` when there are none. Then:
 
 ```
 bash $DEV_SKILLS_LIB/test.sh
@@ -45,7 +45,7 @@ bash $DEV_SKILLS_LIB/test.sh
 
 One commit per step, in English, with every file the step changed, tests included. Moodle: bump `$plugin->version` when `classes/`, `db/`, caches or tasks changed. Lock file with manifest. Front-end sources → build.
 
-Then tick it — `bash $DEV_SKILLS_LIB/tick.sh <task-file> <n> "<what landed> — <the RED line>"`, never by hand. `TICK refused` → commit the step's files it names, then tick again.
+Then tick it — `bash $DEV_SKILLS_LIB/tick.sh <task-file> <n> "<what landed> — <the RED line>"`, never by hand. `TICK refused` → fix or commit what it names, then tick again.
 
 ## Step 5 — Report
 

@@ -88,7 +88,11 @@ printf '%s\n' "$out" | grep -q '^## Step 2 of 3 (1 done)$'  || note '--next: the
 printf '%s\n' "$out" | grep -q '^2\. \[ \] Wire it into the page$' || note '--next: step 2 line missing'
 printf '%s\n' "$out" | grep -q 'Budget: 120/1200'           || note '--next: the indented lines did not travel with the step'
 printf '%s\n' "$out" | grep -q 'Add the generator'          && note '--next: step 1 leaked in'
-printf '%s\n' "$out" | grep -q 'NIT'                        && note '--next: step 3 leaked in (the comment line should end the block)'
+# A later step travels as a title and nothing else, under a heading that says not now:
+# the criteria are the whole plan's, and the bench's model built step 3's from them.
+printf '%s\n' "$out" | grep -q '^3\. \[ \]'                  && note '--next: step 3 leaked in as a step (the comment line should end the block)'
+printf '%s\n' "$out" | grep -q '^### Not now'                || note '--next: no word that step 3 is for a later run'
+[ "$(printf '%s\n' "$out" | grep -c 'NIT')" -eq 1 ]          || note '--next: the later step is not named exactly once'
 printf '%s\n' "$out" | grep -q 'template'                   && note '--next: the template step in the design section leaked in'
 printf '%s\n' "$out" | grep -q 'How to check'               && note '--next: a later section leaked in'
 
@@ -105,6 +109,60 @@ run plan.md --step x;  [ "$rc" -eq 64 ] || note "--step x: exit $rc, want 64"
 run plan.md 1
 [ "$(printf '%s\n' "$out" | grep -c '^1\. \[x\] Add the generator')" -eq 1 ] || note 'step 1: not printed'
 printf '%s\n' "$out" | grep -q '^## Step 1 of 3' || note 'step 1: header wrong'
+
+# Nothing is later than the last step, and a ticked step is not "not now".
+run plan.md 3
+printf '%s\n' "$out" | grep -q 'Not now' && note 'step 3: the last step names a later one'
+sed 's/^3\. \[ \]/3. [x]/' "$work/plan.md" > "$work/later-done.md"
+run later-done.md 2
+printf '%s\n' "$out" | grep -q 'Not now' && note 'a later step that is ticked is still called not now'
+
+# The step's Check: and the type check, as they run where the project runs its tooling.
+# On the host the guard refuses them, and the model spent replies finding that out.
+no_commands() { printf '%s\n' "$out" | grep -q '^### Commands' && note "$1"; }
+run plan.md 2
+no_commands 'no profile: commands were printed'
+mkdir -p "$work/.devskills"
+profile() { printf '{\n  "exec": {\n    "kind": "%s",\n    "prefix": %s,\n    "note": null\n  },\n  "typecheck": %s\n}\n' "$1" "$2" "$3" > "$work/.devskills/profile.json"; }
+IMG='"docker run --rm -v \"${PWD}\":/app -w /app php:8"'
+profile image "$IMG" '"docker run --rm -v \"${PWD}\":/app -w /app php:8 npx tsc --noEmit"'
+run plan.md 2
+printf '%s\n' "$out" | grep -qxF -- '- Check: `docker run --rm -v "${PWD}":/app -w /app php:8 vendor/bin/phpunit --filter Csv`' || note "container: the Check: is not given with the prefix: $(printf '%s\n' "$out" | grep -A4 '^### Commands')"
+printf '%s\n' "$out" | grep -qxF -- '- Types: `docker run --rm -v "${PWD}":/app -w /app php:8 npx tsc --noEmit`' || note 'container: the type check is not given'
+profile image "$IMG" null
+run plan.md 1
+no_commands 'no Check: and no type check: an empty heading was printed'
+# Only a command the prefix can carry whole, and only a project's own tooling.
+for check in 'npm test && npm run build' 'docker compose run app pytest' 'curl -s localhost:8080' 'npm test | tail -5' 'npm test > out.txt'; do
+  awk -v c="$check" '{ sub(/`vendor\/bin\/phpunit --filter Csv`/, "`" "@@" "`"); i = index($0, "@@"); if (i) $0 = substr($0, 1, i - 1) c substr($0, i + 2); print }' "$work/plan.md" > "$work/check.md"
+  run check.md 2
+  no_commands "a Check: the prefix cannot carry got one: $check"
+done
+# Given the raw container command, the bench's model ran that and never test.sh, so no run
+# had a verdict line. With a scoped test in the profile, the Check: is a test.sh call.
+scoped() { sed "s|^  \"typecheck\"|  \"testScoped\": \"$1\",\n&|" "$work/.devskills/profile.json" | awk '{ gsub(/\\n/, "\n") } 1' > "$work/p.json"; mv "$work/p.json" "$work/.devskills/profile.json"; }
+check_is() { # check_is <Check:> <Red:> <want, after test.sh --scoped>
+  awk -v c="$1" -v r="$2" '/^[[:space:]]*- Check: `vendor/ { print "   - Red: " r; print "   - Check: `" c "`"; next } { print }' "$work/plan.md" > "$work/check.md"
+  run check.md 2
+  got="$(printf '%s\n' "$out" | sed -n 's/^- Check: //p')"
+  [ "$got" = "\`bash $(printf '%q' "$root/lib")/test.sh --scoped $3\`" ] || note "scoped Check: for '$1' (Red: $2): got '$got'"
+}
+profile image "$IMG" null
+scoped 'docker run node npm test -- {name}'
+check_is 'npx vitest run src/__tests__/city.test.ts' city.test city.test
+check_is 'vendor/bin/phpunit --filter Csv' none Csv
+check_is 'pytest -k csv_export' none csv_export
+# A Check: that is no scoped test, or names another one, stays the command it was.
+for check in 'npm run build' 'npx vitest run src/other.test.ts'; do
+  awk -v c="$check" '/^[[:space:]]*- Check: `vendor/ { print "   - Red: city.test"; print "   - Check: `" c "`"; next } { print }' "$work/plan.md" > "$work/check.md"
+  run check.md 2
+  printf '%s\n' "$out" | grep -qF -- "php:8 $check\`" || note "a Check: that is not the scoped test was replaced: $check"
+done
+profile host null '"npx tsc --noEmit"'
+run plan.md 2
+printf '%s\n' "$out" | grep -q '^- Check:' && note 'host: the Check: was repeated though it runs as written'
+printf '%s\n' "$out" | grep -qxF -- '- Types: `npx tsc --noEmit`' || note 'host: the type check is not given'
+rm -rf "$work/.devskills"
 
 # --paths: the Create/Modify/Test paths of a step, one per line, once each,
 # suffixes and symbols cut, "none" and prose ignored.
