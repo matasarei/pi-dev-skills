@@ -34,6 +34,9 @@ One row per run of `run.sh`, appended by `score.sh`. See the README for what eac
 | 2026-12-26 | pi@5777207 | 1-3 | 3¹⁹ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 1 | 0 | 1213 | 994810/23546 | 0 | 0 |
 | 2026-12-26 | pi@5777207 | 1-3 | 3¹⁹ | 14/14 | 7/7 | 5/5 | 0 | 11 errors | none | 3 / 3 | 9 | 0 | 2105 | 2037747/32416 | 0 | 2 |
 | 2026-12-26 | pi@5777207 | 1-3 | 3¹⁹ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 4 | 0 | 872 | 582966/15226 | 0 | 0 |
+| 2026-12-26 | pi@c95d79a | 1-3 | 3²⁰ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 1 | 4 | 678 | 554609/17073 | 0 | 0 |
+| 2026-12-26 | pi@c95d79a | 1-3 | 3²⁰ | 14/14 | 7/7 | 5/5 | 0 | clean | none | 3 / 3 | 2 | 4 | 841 | 612721/18282 | 0 | 0 |
+| 2026-12-26 | pi@c95d79a | 1-3 | 3²⁰ | 14/14 | 7/7 | 4/5 | 0 | clean | none | 3 / 3 | 2 | 4 | 990 | 628443/19258 | 0 | 0 |
 
 ¹ Run `20261101-230245-pi`, the first baseline, before the step gates. Session 1 did not stop after step 1 and left step 2 half done; sessions 2 and 3 never ran `branch.sh`, and session 2 deleted `node_modules` and `package-lock.json` and reinstalled on the host. Scored on a copy with the pinned lock file (`score.sh` does that itself since `fbf868f`), so the code's score is the model's and the lock-file change is still listed. The other failing tests are the model's own, flaky because they place zones where the random LandingBase can be: 17 in this re-score, 18 by hand.
 
@@ -102,3 +105,17 @@ By the rule in ¹⁸ the two can't be told apart on full passes. The mean is abo
 - **What it broke.** No session called `test.sh`, where the `d9ca374` runs called it 79 times: the model ran the printed container command instead. That is why `TEST PASS` is 0. The verdict line the skill asks for was never there to quote.
 - **Why run 2 missed.** Its step 3 added 11 unused `startFunds` variables to the test file. The model saw the type errors, called them "pre-existing", committed and ticked, and its report does not mention them. `git blame` puts all 11 lines in that step's own commit, and nothing in the lib checks types before a tick.
 - **Why run 2's step 2 was slow.** It passed `-- --testNamePattern`, which vitest ignored, so it kept re-running the whole file, two commands in turn, until the loop breaker ended the session. The resume finished the step.
+
+²⁰ Three runs in a row on 2026-12-26 at `c95d79a`, the same model and settings as ¹⁹: a scoped `Check:` is given as a `test.sh` call, and `tick.sh` refuses a step whose files have type errors.
+
+| | Full passes | Mean seconds | Step 2, seconds | Step 3, seconds | Cut-offs | Loop stops |
+|---|---|---|---|---|---|---|
+| `pi@d9ca374` | 3 of 3 | 2159 | 1595, 818, 2261 | 747, 296, 330 | 0 | 4 |
+| `pi@5777207` | 2 of 3 | 1397 | 630, 1541, 257 | 432, 391, 423 | 0 | 2 |
+| `pi@c95d79a` | 2 of 3 | 836 | 306, 394, 463 | 231, 314, 386 | 0 | 0 |
+
+By the rule in ¹⁸ full passes still can't tell them apart. All three runs took less time than any `d9ca374` run, and no step needed a resume. It is three runs each of one task.
+
+- **`test.sh` is back, not everywhere.** 6 of the 9 sessions called it, 20 times in all. The other 3 typed the container command themselves, though it was no longer printed for them.
+- **The tick refusal never fired.** The type check was clean before every tick, so these runs don't test it. The proof is the replay of ¹⁹'s run 2, which it refuses over the 11 errors.
+- **Why run 3 missed.** Its `clearZone` returns after refunding the power line, so a cell with a road and a power line never refunds the road. That is the case ⁶ and ⁷ missed too. The plan states it, the model wrote no test for it, and its report ticks the criterion as met.
