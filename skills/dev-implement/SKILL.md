@@ -33,7 +33,7 @@ Uncommitted changes not yours → stop and ask. Resuming (`--continue`) → the 
 
 ## Step 3 — Prove it
 
-Run the step's `Check:` command, then:
+Run the commands under **Commands** below, or the step's `Check:` when there are none. Then:
 
 ```
 bash $DEV_SKILLS_LIB/test.sh

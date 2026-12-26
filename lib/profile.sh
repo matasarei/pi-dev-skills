@@ -283,7 +283,7 @@ script_runs_vitest() {
 # Read these out of the repository rather than inventing them. CI is the most
 # reliable source: whatever the workflow runs is the real command.
 
-INSTALL=null; LINT=null; TEST=null; TEST_SCOPED=null; BUILD=null
+INSTALL=null; LINT=null; TYPECHECK=null; TEST=null; TEST_SCOPED=null; BUILD=null
 
 # PHPUnit — check composer.json for a non-default vendor-dir before assuming vendor/.
 if [ -f phpunit.xml ] || [ -f phpunit.xml.dist ]; then
@@ -319,6 +319,14 @@ if [ -f package.json ]; then
   fi
   grep -qs '"build"[[:space:]]*:' package.json && BUILD="$(wrap "npm run build")"
   grep -qs '"lint"[[:space:]]*:' package.json && LINT="$(wrap "npm run lint")"
+  # The type check. Test runners strip types without checking them, so a green run
+  # says nothing about them, and a plan's criteria often ask for a clean tsc.
+  if [ -f tsconfig.json ] && grep -qs '"typescript"[[:space:]]*:' package.json; then
+    TYPECHECK="$(wrap "npx tsc --noEmit")"
+    for s in typecheck type-check; do
+      grep -qs "\"$s\"[[:space:]]*:" package.json && { TYPECHECK="$(wrap "npm run $s")"; break; }
+    done
+  fi
 fi
 
 # Install
@@ -601,6 +609,7 @@ mkdir -p .devskills
   printf '  },\n'
   kv install    "$INSTALL";     printf ',\n'
   kv lint       "$LINT";        printf ',\n'
+  kv typecheck  "$TYPECHECK";   printf ',\n'
   kv test       "$TEST";        printf ',\n'
   kv testScoped "$TEST_SCOPED"; printf ',\n'
   kv build      "$BUILD";       printf ',\n'

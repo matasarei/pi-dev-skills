@@ -157,6 +157,13 @@ It's slower than `test.sh` by a clone, so it never runs by itself. Run it before
 - a second tick does nothing
 - it answers `TICK refused` while anything but the task file is uncommitted, and names the files, so a ticked step is one the next step can start from
 
+**What a step is shown.** `lib/task-step.sh` prints the whole plan's criteria and one step, so it adds two things:
+
+- **Not now:** the titles of the later steps. Without them the bench's model built step 3 during step 2 in 3 of 6 runs.
+- **Commands:** the step's `Check:` and the type check (`typecheck` in the profile), as they run in the project's container.
+
+A profile written before this has no `typecheck`; `lib/profile.sh --reprofile` adds it.
+
 **Stacked branches.** `lib/branch.sh <task-file> <n>` cuts `step/<slug>-<n>` from the previous step's branch when it exists, and from the base branch otherwise. That is what makes the pull requests stack: with the wrong base, a step's PR would show every earlier step's diff too. An existing branch is switched to, never cut again. A switch is refused while the tree is dirty, so half of one step can't follow into another step's PR.
 
 ## Checking the model's claims

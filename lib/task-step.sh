@@ -13,8 +13,9 @@
 #   task-step.sh <task-file> --paths <n>   the Create:/Modify:/Test: paths of step n, one per line
 #
 # A step is printed as: the title line, the Type line, ## Acceptance criteria,
-# ## Do not touch, then "## Step n of N (k done)" and the step's block. The
-# arguments are what /dev-implement's $ARGUMENTS carries, verbatim.
+# ## Do not touch, then "## Step n of N (k done)" and the step's block, the titles of
+# the later steps under "### Not now", and under "### Commands" the step's Check: and
+# the type check as they run in this project's container. The arguments are what /dev-implement's $ARGUMENTS carries, verbatim.
 # Exit 0; 3 when the file has no steps at all; 4 on --next when every step is
 # ticked (prints "PLAN DONE — N of N steps ticked"); 64 usage; 66 no such file or step.
 
@@ -88,6 +89,39 @@ section 'Do not touch'
 echo
 echo "## Step $N of $total ($done_ done)"
 steps block "$N"
+
+# The criteria above are the whole plan's. Without a word on which are for later, the
+# bench's model built step 3's in step 2 in 3 of 6 runs, and broke the file doing it.
+later="$(printf '%s\n' "$LIST" | awk -F'|' -v n="$N" '$1 + 0 > n + 0 && $2 != "x" { t = $0; sub(/^[^|]*\|[^|]*\|/, "", t); print "  - step " $1 ": " t }')"
+if [ -n "$later" ]; then
+  echo
+  echo "### Not now"
+  echo "Later steps, each built in a run of its own. Leave a criterion that only they meet unmet, and write no code for it:"
+  printf '%s\n' "$later"
+fi
+
+# A profile command, unescaped. Read as text: the file is profile.sh's own, one key a line.
+from_profile() { # from_profile <key>
+  sed -n "s/^ *\"$1\": \"\(.*\)\",\{0,1\}\$/\1/p" .devskills/profile.json 2>/dev/null | head -1 | sed 's/\\"/"/g; s/\\\\/\\/g'
+}
+# The Check: as it runs here. Only one plain command of the project's own tooling: a
+# prefix reaches the first command of a chain, and curl or docker belong on the host.
+prefix="$(from_profile prefix)"
+check="$(steps block "$N" | sed -n 's/^[[:space:]]*[-*]*[[:space:]]*\**Check:\**[[:space:]]*`\([^`]*\)`.*/\1/p' | head -1)"
+case "$check" in *[\;\&\|\<\>\$]*) check="" ;; esac
+case "$check" in
+  npx\ *|npm\ *|pnpm\ *|yarn\ *|node\ *|vitest\ *|jest\ *|tsc\ *) ;;
+  vendor/bin/*|./vendor/bin/*|phpunit*|composer\ *|php\ *) ;;
+  pytest*|python\ *|python3\ *|tox*|poetry\ *|go\ *|cargo\ *|mvn\ *|bundle\ *|mix\ *|dotnet\ *) ;;
+  *) check="" ;;
+esac
+types="$(from_profile typecheck)"
+if { [ -n "$prefix" ] && [ -n "$check" ]; } || [ -n "$types" ]; then
+  echo
+  echo "### Commands, as they run here"
+  [ -n "$prefix" ] && [ -n "$check" ] && printf -- '- Check: `%s %s`\n' "$prefix" "$check"
+  [ -n "$types" ] && printf -- '- Types: `%s`\n' "$types"
+fi
 
 paths="$(steps paths "$N" | cut -d'|' -f2 | sort -u)"
 if [ -n "$paths" ]; then
