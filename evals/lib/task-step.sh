@@ -138,6 +138,26 @@ for check in 'npm test && npm run build' 'docker compose run app pytest' 'curl -
   run check.md 2
   no_commands "a Check: the prefix cannot carry got one: $check"
 done
+# Given the raw container command, the bench's model ran that and never test.sh, so no run
+# had a verdict line. With a scoped test in the profile, the Check: is a test.sh call.
+scoped() { sed "s|^  \"typecheck\"|  \"testScoped\": \"$1\",\n&|" "$work/.devskills/profile.json" | awk '{ gsub(/\\n/, "\n") } 1' > "$work/p.json"; mv "$work/p.json" "$work/.devskills/profile.json"; }
+check_is() { # check_is <Check:> <Red:> <want, after test.sh --scoped>
+  awk -v c="$1" -v r="$2" '/^[[:space:]]*- Check: `vendor/ { print "   - Red: " r; print "   - Check: `" c "`"; next } { print }' "$work/plan.md" > "$work/check.md"
+  run check.md 2
+  got="$(printf '%s\n' "$out" | sed -n 's/^- Check: //p')"
+  [ "$got" = "\`bash $(printf '%q' "$root/lib")/test.sh --scoped $3\`" ] || note "scoped Check: for '$1' (Red: $2): got '$got'"
+}
+profile image "$IMG" null
+scoped 'docker run node npm test -- {name}'
+check_is 'npx vitest run src/__tests__/city.test.ts' city.test city.test
+check_is 'vendor/bin/phpunit --filter Csv' none Csv
+check_is 'pytest -k csv_export' none csv_export
+# A Check: that is no scoped test, or names another one, stays the command it was.
+for check in 'npm run build' 'npx vitest run src/other.test.ts'; do
+  awk -v c="$check" '/^[[:space:]]*- Check: `vendor/ { print "   - Red: city.test"; print "   - Check: `" c "`"; next } { print }' "$work/plan.md" > "$work/check.md"
+  run check.md 2
+  printf '%s\n' "$out" | grep -qF -- "php:8 $check\`" || note "a Check: that is not the scoped test was replaced: $check"
+done
 profile host null '"npx tsc --noEmit"'
 run plan.md 2
 printf '%s\n' "$out" | grep -q '^- Check:' && note 'host: the Check: was repeated though it runs as written'

@@ -156,11 +156,12 @@ It's slower than `test.sh` by a clone, so it never runs by itself. Run it before
 - a step written in any other shape is refused
 - a second tick does nothing
 - it answers `TICK refused` while anything but the task file is uncommitted, and names the files, so a ticked step is one the next step can start from
+- it runs the type check, and answers `TICK refused` for errors in files the step changed. Errors in other files refuse it only when the step before ticked with clean types; otherwise they're listed, for the report. A check that can't run is said to be `not checked` and refuses nothing
 
 **What a step is shown.** `lib/task-step.sh` prints the whole plan's criteria and one step, so it adds two things:
 
 - **Not now:** the titles of the later steps. Without them the bench's model built step 3 during step 2 in 3 of 6 runs.
-- **Commands:** the step's `Check:` and the type check (`typecheck` in the profile), as they run in the project's container.
+- **Commands:** the step's `Check:` and the type check (`typecheck` in the profile), as they run in the project's container. A `Check:` that is one scoped test is given as a `test.sh --scoped` call: handed the raw command, the bench's model never ran `test.sh`.
 
 A profile written before this has no `typecheck`; `lib/profile.sh --reprofile` adds it.
 

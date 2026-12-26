@@ -14,8 +14,8 @@
 #
 # A step is printed as: the title line, the Type line, ## Acceptance criteria,
 # ## Do not touch, then "## Step n of N (k done)" and the step's block, the titles of
-# the later steps under "### Not now", and under "### Commands" the step's Check: and
-# the type check as they run in this project's container. The arguments are what /dev-implement's $ARGUMENTS carries, verbatim.
+# the later steps under "### Not now", and under "### Commands" the step's Check: (as a
+# test.sh call when it is a scoped test) and the type check as they run in this project. The arguments are what /dev-implement's $ARGUMENTS carries, verbatim.
 # Exit 0; 3 when the file has no steps at all; 4 on --next when every step is
 # ticked (prints "PLAN DONE — N of N steps ticked"); 64 usage; 66 no such file or step.
 
@@ -115,11 +115,30 @@ case "$check" in
   pytest*|python\ *|python3\ *|tox*|poetry\ *|go\ *|cargo\ *|mvn\ *|bundle\ *|mix\ *|dotnet\ *) ;;
   *) check="" ;;
 esac
+# A scoped test goes through test.sh. Handed the raw command, the bench's model ran that
+# instead and never called test.sh, so no run had a verdict to quote. The name is the
+# Check:'s own filter, or the step's Red: when the Check: names the same test.
+name=""
+case "$(from_profile testScoped)" in *'{name}'*)
+  name="$(printf '%s\n' "$check" | sed -nE 's/.* (--filter|-k|-t)[ =]([^ ]*).*/\2/p')"
+  if [ -z "$name" ]; then
+    red="$(steps block "$N" | sed -n 's/^[[:space:]]*[-*]*[[:space:]]*\**Red:\**[[:space:]]*`\{0,1\}\([^` ]*\).*/\1/p' | head -1)"
+    [ -n "$red" ] && case "$check" in *"$red"*) name="$red" ;; esac
+  fi
+  case "$name" in *[!A-Za-z0-9_.:/-]*) name="" ;; esac ;;  # what test.sh takes
+esac
+if [ -n "$name" ]; then
+  check="bash $(printf '%q' "$HERE")/test.sh --scoped $name"
+elif [ -n "$prefix" ] && [ -n "$check" ]; then
+  check="$prefix $check"
+else
+  check=""  # on the host it runs as written
+fi
 types="$(from_profile typecheck)"
-if { [ -n "$prefix" ] && [ -n "$check" ]; } || [ -n "$types" ]; then
+if [ -n "$check" ] || [ -n "$types" ]; then
   echo
   echo "### Commands, as they run here"
-  [ -n "$prefix" ] && [ -n "$check" ] && printf -- '- Check: `%s %s`\n' "$prefix" "$check"
+  [ -n "$check" ] && printf -- '- Check: `%s`\n' "$check"
   [ -n "$types" ] && printf -- '- Types: `%s`\n' "$types"
 fi
 
